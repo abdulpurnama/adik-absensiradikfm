@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ADIK - Absen Radik FM UMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f4f7fe; color: #1e293b; }
+    .card { background: #ffffff; border-radius: 16px; box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05); border: 1px solid #eef2f6; }
+    .blue-gradient { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e40af 100%); }
+    .nav-item.active { background: #eff6ff; color: #2563eb; font-weight: 600; }
+    .nav-item:hover:not(.active) { background: #f8fafc; color: #1e293b; }
+    .loader-overlay { background: rgba(255,255,255,0.85); backdrop-filter: blur(4px); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="hidden fixed inset-0 z-50 loader-overlay flex flex-col items-center justify-center">
+    <div class="w-11 h-11 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+    <p id="loaderText" class="mt-3 text-sm font-semibold text-blue-700">Memproses data...</p>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all"></div>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4 blue-gradient">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8">
+      <div class="text-center mb-7">
+        <div class="w-14 h-14 mx-auto rounded-2xl blue-gradient flex items-center justify-center text-white shadow-lg shadow-blue-500/30 mb-4">
+          <i data-lucide="radio" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">ADIK <span class="text-blue-600">RADIK FM</span></h1>
+        <p class="text-xs text-slate-500 mt-1">Sistem Absensi & Monitoring Siaran Radio Ilmu Komunikasi UMS</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Username / NIM</label>
+          <input type="text" id="loginUser" required placeholder="Masukkan username (cth: admin)" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
+          <input type="password" id="loginPass" required placeholder="Masukkan password" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl blue-gradient text-white font-semibold text-sm shadow-lg shadow-blue-600/30 hover:opacity-95 transition">
+          Masuk ke ADIK
+        </button>
+      </form>
+      <p class="text-[11px] text-center text-slate-400 mt-6">Default Admin: <b>admin / admin123</b> | Penyiar: <b>penyiar1 / 123456</b></p>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP LAYOUT ==================== -->
+  <div id="appView" class="hidden min-h-screen flex">
+    
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="sidebarBackdrop" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-slate-900/40 z-30 lg:hidden"></div>
+
+    <!-- FIXED SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-6 flex items-center gap-3 border-b border-slate-100">
+        <div class="w-10 h-10 rounded-xl blue-gradient flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <i data-lucide="radio" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="font-extrabold text-slate-900 leading-none">ADIK</h2>
+          <span class="text-[11px] text-blue-600 font-semibold">RADIK FM UMS</span>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+        <button onclick="switchPage('dashboard')" data-page="dashboard" class="nav-item active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchPage('absen')" data-page="absen" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+          <i data-lucide="camera" class="w-4 h-4"></i> Absen Siaran
+        </button>
+        <button onclick="switchPage('jadwal')" data-page="jadwal" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+          <i data-lucide="calendar-clock" class="w-4 h-4"></i> Jadwal Siaran
+        </button>
+        <button onclick="switchPage('izin')" data-page="izin" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+          <i data-lucide="file-heart" class="w-4 h-4"></i> Izin / Cuti / Sakit
+        </button>
+        <button onclick="switchPage('pengganti')" data-page="pengganti" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+          <i data-lucide="repeat" class="w-4 h-4"></i> Pengganti Siaran
+        </button>
+        <div id="adminNavGroup" class="hidden pt-4 mt-4 border-t border-slate-100">
+          <p class="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Khusus Admin</p>
+          <button onclick="switchPage('admin')" data-page="admin" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-slate-600 transition">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Panel Admin & PDF
+          </button>
+        </div>
+      </nav>
+
+      <div class="p-4 border-t border-slate-100">
+        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Keluar Akun
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WRAPPER -->
+    <div class="flex-1 flex flex-col min-w-0">
+      
+      <!-- TOP NAVIGATION -->
+      <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-100 text-slate-600">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="relative hidden sm:block w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="globalSearch" oninput="renderAbsensiTable()" placeholder="Cari program / penyiar..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button onclick="loadAllData()" title="Refresh Data" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+          <div class="relative">
+            <button onclick="switchPage('izin')" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+            </button>
+            <span id="notifBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+            <div class="w-9 h-9 rounded-full blue-gradient text-white font-bold text-xs flex items-center justify-center" id="userAvatar">A</div>
+            <div class="hidden sm:block text-left">
+              <p class="text-xs font-bold text-slate-800 leading-tight" id="topUserName">User</p>
+              <p class="text-[10px] text-blue-600 font-semibold" id="topUserRole">Role</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAGE CONTAINER -->
+      <main class="p-4 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+
+        <!-- ==================== PAGE: DASHBOARD ==================== -->
+        <section id="page-dashboard" class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl lg:text-2xl font-extrabold text-slate-900" id="greetingText">Halo, Penyiar!</h1>
+              <p class="text-xs text-slate-500">Pantau aktivitas siaran, kehadiran, dan status studio RADIK FM hari ini.</p>
+            </div>
+            <button onclick="switchPage('absen')" class="px-4 py-2.5 rounded-xl blue-gradient text-white text-xs font-semibold shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 hover:opacity-95">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Absen Siaran Sekarang
+            </button>
+          </div>
+
+          <!-- 4 STATISTICS CARDS -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Total Siaran</span>
+                <div class="p-2 rounded-xl bg-blue-50 text-blue-600"><i data-lucide="mic" class="w-4 h-4"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900" id="statTotalSiaran">0</p>
+              <p class="text-[11px] text-emerald-600 font-medium mt-1">Tercatat di REKAP ADIK</p>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Penyiar Aktif</span>
+                <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600"><i data-lucide="users" class="w-4 h-4"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900" id="statPenyiar">0</p>
+              <p class="text-[11px] text-slate-400 mt-1">Akun terdaftar</p>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Pengajuan Pending</span>
+                <div class="p-2 rounded-xl bg-amber-50 text-amber-600"><i data-lucide="clock" class="w-4 h-4"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900" id="statPending">0</p>
+              <p class="text-[11px] text-amber-600 font-medium mt-1">Izin & Pengganti</p>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500">Status Studio</span>
+                <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600"><i data-lucide="radio" class="w-4 h-4"></i></div>
+              </div>
+              <p class="text-xl font-extrabold text-slate-900" id="statStudio">OFF-AIR</p>
+              <p class="text-[11px] text-slate-400 mt-1" id="statStudioSub">Tidak ada sesi aktif</p>
+            </div>
+          </div>
+
+          <!-- CHARTS ROW -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-5 lg:col-span-2">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Statistik Siaran per Program</h3>
+              <div class="h-60"><canvas id="barChart"></canvas></div>
+            </div>
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Distribusi Status Lokasi</h3>
+              <div class="h-60 flex items-center justify-center"><canvas id="donutChart"></canvas></div>
+            </div>
+          </div>
+
+          <!-- MONITORING DATA TABLE -->
+          <div class="card p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <h3 class="text-sm font-bold text-slate-800">Riwayat & Pantauan Absensi</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="filterStatus" onchange="renderAbsensiTable()" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
+                  <option value="">Semua Status</option>
+                  <option value="Sedang Siaran">Sedang Siaran</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+                <select id="sortOrder" onchange="renderAbsensiTable()" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs">
+                  <option value="newest">Terbaru</option>
+                  <option value="oldest">Terlama</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-100 text-slate-400 uppercase text-[10px]">
+                    <th class="py-3 px-3">Tanggal</th>
+                    <th class="py-3 px-3">Program</th>
+                    <th class="py-3 px-3">Penyiar</th>
+                    <th class="py-3 px-3">Jam</th>
+                    <th class="py-3 px-3">Lokasi & Bukti</th>
+                    <th class="py-3 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="absensiTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+            <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">
+              <span id="pageInfo">Menampilkan 0 data</span>
+              <div class="flex gap-2">
+                <button onclick="changePage(-1)" class="px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Prev</button>
+                <button onclick="changePage(1)" class="px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ABSEN SIARAN ==================== -->
+        <section id="page-absen" class="hidden space-y-6">
+          <h1 class="text-xl font-extrabold text-slate-900">Absen Siaran (Clock-In & Clock-Out)</h1>
+          
+          <!-- SESI SEDANG BERJALAN (CLOCK-OUT) -->
+          <div id="activeSessionBox" class="hidden card p-5 border-l-4 border-l-amber-500 bg-amber-50/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-amber-800 flex items-center gap-2">
+                <i data-lucide="radio" class="w-4 h-4 animate-pulse"></i> Sesi Siaran Sedang Berjalan
+              </h3>
+            </div>
+            <div id="activeSessionList" class="space-y-3"></div>
+          </div>
+
+          <!-- FORM CLOCK-IN -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="card p-6 space-y-4">
+              <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3">1. Data Siaran & Penyiar</h3>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Pilih Program Siaran</label>
+                <select id="absenProgram" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">Pilih Penyiar Bertugas (1 - 4 Orang)</label>
+                <div id="penyiarCheckboxes" class="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"></div>
+              </div>
+              <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-blue-800 flex items-center gap-1.5"><i data-lucide="map-pin" class="w-4 h-4"></i> Lokasi GPS Studio</span>
+                  <button type="button" onclick="getGPS()" class="px-3 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold hover:bg-blue-700">Ambil Lokasi</button>
+                </div>
+                <p id="gpsStatus" class="text-[11px] text-slate-600">Klik "Ambil Lokasi" sebelum Clock-In.</p>
+              </div>
+            </div>
+
+            <div class="card p-6 space-y-4">
+              <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-3">2. Foto Wefie / Selfie Kamera</h3>
+              <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+                <video id="cameraVideo" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+                <img id="photoPreview" class="w-full h-full object-cover hidden">
+                <div id="cameraPlaceholder" class="text-center text-slate-400 p-4">
+                  <i data-lucide="camera" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+                  <p class="text-xs">Aktifkan kamera atau ambil foto langsung dari HP</p>
+                </div>
+              </div>
+              <canvas id="cameraCanvas" class="hidden"></canvas>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="startCamera()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Buka Kamera</button>
+                <button type="button" id="btnCapture" onclick="capturePhoto()" class="hidden flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold">Jepret Foto</button>
+                <label class="flex-1 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold text-center cursor-pointer hover:bg-indigo-100">
+                  Kamera HP (Alternatif)
+                  <input type="file" accept="image/*" capture="user" onchange="handleFilePhoto(event, 'absen')" class="hidden">
+                </label>
+              </div>
+              <button type="button" onclick="doClockIn()" class="w-full py-3 rounded-xl blue-gradient text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:opacity-95 transition">
+                KIRIM CLOCK-IN SIARAN
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: JADWAL SIARAN ==================== -->
+        <section id="page-jadwal" class="hidden space-y-6">
+          <div class="flex items-center justify-between">
+            <h1 class="text-xl font-extrabold text-slate-900">Jadwal Siaran RADIK FM</h1>
+          </div>
+          <div id="adminAddJadwalCard" class="hidden card p-5">
+            <h3 class="text-xs font-bold text-slate-800 mb-3">+ Tambah Jadwal Siaran Baru (Admin)</h3>
+            <form onsubmit="doAddJadwal(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <select id="jdwHari" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                <option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option><option>Sabtu</option><option>Minggu</option>
+              </select>
+              <input type="text" id="jdwJam" required placeholder="Jam (cth: 15:00 - 17:00)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <input type="text" id="jdwProgram" required placeholder="Nama Program" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <input type="text" id="jdwPenyiar" required placeholder="Penyiar Tetap" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+              <button type="submit" class="py-2 rounded-xl blue-gradient text-white text-xs font-semibold">Simpan Jadwal</button>
+            </form>
+          </div>
+          <div id="jadwalGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== PAGE: IZIN / CUTI / SAKIT ==================== -->
+        <section id="page-izin" class="hidden space-y-6">
+          <h1 class="text-xl font-extrabold text-slate-900">Pengajuan Izin, Cuti & Sakit</h1>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Buat Pengajuan Baru</h3>
+              <form onsubmit="doSubmitIzin(event)" class="space-y-3 text-xs">
+                <div>
+                  <label class="font-semibold text-slate-600">Jenis Pengajuan</label>
+                  <select id="izinJenis" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200">
+                    <option value="Izin">Izin</option><option value="Sakit">Sakit</option><option value="Cuti">Cuti</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="font-semibold text-slate-600">Tgl Mulai</label><input type="date" id="izinMulai" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200"></div>
+                  <div><label class="font-semibold text-slate-600">Tgl Selesai</label><input type="date" id="izinSelesai" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200"></div>
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Alasan / Keterangan</label>
+                  <textarea id="izinAlasan" rows="3" required placeholder="Tuliskan alasan..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200"></textarea>
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Lampiran Foto Bukti (Wajib)</label>
+                  <input type="file" accept="image/*" required onchange="handleFilePhoto(event, 'izin')" class="w-full mt-1 text-xs">
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl blue-gradient text-white font-semibold">Kirim Pengajuan</button>
+              </form>
+            </div>
+            <div class="card p-5 lg:col-span-2 overflow-x-auto">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Daftar Pengajuan Perizinan</h3>
+              <table class="w-full text-left text-xs">
+                <thead><tr class="border-b text-slate-400 text-[10px] uppercase"><th class="py-2">Penyiar</th><th class="py-2">Jenis & Tanggal</th><th class="py-2">Alasan & Bukti</th><th class="py-2">Status</th><th class="py-2">Aksi</th></tr></thead>
+                <tbody id="izinTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: PENGGANTI SIARAN ==================== -->
+        <section id="page-pengganti" class="hidden space-y-6">
+          <h1 class="text-xl font-extrabold text-slate-900">Pengajuan Pengganti Siaran</h1>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Form Pengganti Siaran</h3>
+              <form onsubmit="doSubmitPengganti(event)" class="space-y-3 text-xs">
+                <div>
+                  <label class="font-semibold text-slate-600">Penyiar Pengganti</label>
+                  <select id="gntPengganti" required class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200"></select>
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Tanggal Siaran</label>
+                  <input type="date" id="gntTanggal" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200">
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Program & Shift</label>
+                  <select id="gntProgram" required class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200"></select>
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Alasan Penggantian</label>
+                  <textarea id="gntAlasan" rows="3" required placeholder="Alasan berhalangan..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200"></textarea>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl blue-gradient text-white font-semibold">Ajukan Pengganti</button>
+              </form>
+            </div>
+            <div class="card p-5 lg:col-span-2 overflow-x-auto">
+              <h3 class="text-sm font-bold text-slate-800 mb-4">Riwayat Pengganti Siaran</h3>
+              <table class="w-full text-left text-xs">
+                <thead><tr class="border-b text-slate-400 text-[10px] uppercase"><th class="py-2">Asli → Pengganti</th><th class="py-2">Jadwal</th><th class="py-2">Alasan</th><th class="py-2">Status</th><th class="py-2">Aksi</th></tr></thead>
+                <tbody id="penggantiTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: PANEL ADMIN & PDF ==================== -->
+        <section id="page-admin" class="hidden space-y-6">
+          <h1 class="text-xl font-extrabold text-slate-900">Panel Admin, Rekap PDF & Pengaturan</h1>
+
+          <!-- EXPORT PDF BER-KOP SURAT -->
+          <div class="card p-6 border-l-4 border-l-blue-600">
+            <h3 class="text-sm font-bold text-slate-800 mb-1">Unduh Rekap Absensi PDF (Ber-Kop Surat Resmi RADIK FM)</h3>
+            <p class="text-xs text-slate-500 mb-4">Format A4 formal Times New Roman dengan Kop 3 kolom & stempel otomatis.</p>
+            <div class="flex flex-wrap items-end gap-3 text-xs">
+              <div><label class="block font-semibold text-slate-600 mb-1">Dari Tanggal</label><input type="date" id="pdfStart" class="px-3 py-2 rounded-xl border border-slate-200"></div>
+              <div><label class="block font-semibold text-slate-600 mb-1">Sampai Tanggal</label><input type="date" id="pdfEnd" class="px-3 py-2 rounded-xl border border-slate-200"></div>
+              <button onclick="doExportPDF()" class="px-5 py-2.5 rounded-xl blue-gradient text-white font-semibold flex items-center gap-2 shadow-md">
+                <i data-lucide="file-down" class="w-4 h-4"></i> Buat & Unduh PDF
+              </button>
+            </div>
+            <div id="pdfResultLink" class="mt-3 text-xs"></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- KELOLA USER -->
+            <div class="card p-5 space-y-4">
+              <h3 class="text-sm font-bold text-slate-800">Tambah Akun Penyiar / Admin</h3>
+              <form onsubmit="doAddUser(event)" class="grid grid-cols-2 gap-3 text-xs">
+                <input type="text" id="newUsername" required placeholder="Username / NIM" class="px-3 py-2 rounded-xl border border-slate-200">
+                <input type="text" id="newPassword" required placeholder="Password" class="px-3 py-2 rounded-xl border border-slate-200">
+                <input type="text" id="newNama" required placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl border border-slate-200">
+                <select id="newRole" class="px-3 py-2 rounded-xl border border-slate-200"><option value="Penyiar">Penyiar</option><option value="Admin">Admin</option></select>
+                <button type="submit" class="col-span-2 py-2.5 rounded-xl bg-slate-900 text-white font-semibold">Simpan Akun Baru</button>
+              </form>
+              <div class="max-h-48 overflow-y-auto border-t pt-3">
+                <table class="w-full text-xs"><tbody id="userListBody" class="divide-y divide-slate-100"></tbody></table>
+              </div>
+            </div>
+
+            <!-- PENGATURAN LOKASI, DRIVE & KOP SURAT -->
+            <div class="card p-5 space-y-3">
+              <h3 class="text-sm font-bold text-slate-800">Pengaturan Studio, Drive & Kop Surat</h3>
+              <form onsubmit="doSaveSettings(event)" class="grid grid-cols-2 gap-3 text-xs">
+                <div><label class="text-[11px] font-semibold">Lat Studio</label><input type="text" id="set_Lat_Studio" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">Lng Studio</label><input type="text" id="set_Lng_Studio" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">Radius Max (Meter)</label><input type="number" id="set_Radius_Meter" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">Folder ID Drive ADIK</label><input type="text" id="set_Folder_ID_Drive" placeholder="1AT2TX9y..." class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">ID File Logo Ilkom</label><input type="text" id="set_Logo_Ilkom_ID" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">ID File Logo Radik</label><input type="text" id="set_Logo_Radik_ID" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">ID File Stempel</label><input type="text" id="set_Stempel_ID" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div><label class="text-[11px] font-semibold">Jabatan Penandatangan</label><input type="text" id="set_TTD_Jabatan" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div class="col-span-2"><label class="text-[11px] font-semibold">Nama Penandatangan</label><input type="text" id="set_TTD_Nama" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <div class="col-span-2"><label class="text-[11px] font-semibold">Alamat Kop Surat</label><input type="text" id="set_Kop_Alamat" class="w-full px-3 py-1.5 rounded-lg border"></div>
+                <button type="submit" class="col-span-2 py-2.5 rounded-xl blue-gradient text-white font-semibold">Simpan Pengaturan</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL CLOCK-OUT (INPUT LIST LAGU) -->
+  <div id="clockOutModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900">Selesaikan Siaran (Clock-Out)</h3>
+      <input type="hidden" id="coAbsenId">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">List Lagu yang Diputar Selama Siaran</label>
+        <textarea id="coListLagu" rows="5" required placeholder="Contoh:&#10;1. Tulus - Hati-Hati di Jalan&#10;2. Hindia - Evaluasi&#10;3. Bernadya - Satu Bulan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeClockOutModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-semibold">Batal</button>
+        <button onclick="doClockOut()" class="px-5 py-2 rounded-xl blue-gradient text-white text-xs font-semibold">Simpan & Clock-Out</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================================================
+    // GANTI LINK DI BAWAH INI DENGAN URL /exec APPS SCRIPT KAMU!
+    // ==============================================================
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwy4ztMymUv1SCzgTEJ2GZmLr9OYDQhn6LIajN1TOOwkiFSvBYmcZzzq45UpIxo44BZ/exec';
+
+    let currentUser = null;
+    let appData = { users: [], jadwal: [], absensi: [], perizinan: [], pengganti: [], pengaturan: {} };
+    let currentPage = 1, rowsPerPage = 7;
+    let capturedFotoBase64 = '', izinBuktiBase64 = '';
+    let currentCoords = null, videoStream = null;
+    let barChartObj = null, donutChartObj = null;
+
+    lucide.createIcons();
+
+    // HELPER PANGGIL API APPS SCRIPT (CORS-FRIENDLY)
+    async function callAPI(action, payload = {}) {
+      if (!API_URL || API_URL.includes('TEMPEL_LINK_EXEC')) {
+        throw new Error('API_URL belum diisi! Tempel URL /exec Apps Script di file index.html.');
+      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload })
+      });
+      if (!res.ok) throw new Error('Gagal terhubung ke server Apps Script.');
+      return await res.json();
+    }
+
+    function showLoader(text = 'Memproses...') {
+      document.getElementById('loaderText').innerText = text;
+      document.getElementById('loader').classList.remove('hidden');
+    }
+    function hideLoader() { document.getElementById('loader').classList.add('hidden'); }
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-xs font-semibold text-white ${isError ? 'bg-red-600' : 'bg-emerald-600'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.toggle('hidden');
+    }
+
+    function switchPage(page) {
+      ['dashboard','absen','jadwal','izin','pengganti','admin'].forEach(p => {
+        document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+      });
+      document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.page === page);
+      });
+      if (window.innerWidth < 1024 && !document.getElementById('sidebar').classList.contains('-translate-x-full')) {
+        toggleSidebar();
+      }
+      lucide.createIcons();
+    }
+
+    // AUTH
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      showLoader('Memverifikasi akun...');
+      try {
+        const res = await callAPI('loginUser', {
+          username: document.getElementById('loginUser').value,
+          password: document.getElementById('loginPass').value
+        });
+        hideLoader();
+        if (res.success) {
+          currentUser = res.user;
+          document.getElementById('loginView').classList.add('hidden');
+          document.getElementById('appView').classList.remove('hidden');
+          document.getElementById('topUserName').innerText = currentUser.nama;
+          document.getElementById('topUserRole').innerText = currentUser.role;
+          document.getElementById('userAvatar').innerText = currentUser.nama.charAt(0).toUpperCase();
+          document.getElementById('greetingText').innerText = 'Halo, ' + currentUser.nama + '!';
+          if (currentUser.role === 'Admin') {
+            document.getElementById('adminNavGroup').classList.remove('hidden');
+            document.getElementById('adminAddJadwalCard').classList.remove('hidden');
+          }
+          loadAllData();
+        } else {
+          showToast(res.message || 'Login gagal.', true);
+        }
+      } catch (err) {
+        hideLoader();
+        showToast(err.message, true);
+      }
+    });
+
+    function logout() { location.reload(); }
+
+    // LOAD DATA
+    async function loadAllData() {
+      showLoader('Memuat data RADIK FM...');
+      try {
+        appData = await callAPI('getDashboardData');
+        hideLoader();
+        renderAll();
+      } catch (err) {
+        hideLoader();
+        showToast(err.message, true);
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('statTotalSiaran').innerText = appData.absensi.length;
+      document.getElementById('statPenyiar').innerText = appData.users.filter(u => u.Status === 'Aktif').length;
+      const pendingCount = appData.perizinan.filter(x => x.Status === 'Pending').length + appData.pengganti.filter(x => x.Status === 'Pending').length;
+      document.getElementById('statPending').innerText = pendingCount;
+      const notif = document.getElementById('notifBadge');
+      if (pendingCount > 0) { notif.innerText = pendingCount; notif.classList.remove('hidden'); } else { notif.classList.add('hidden'); }
+
+      const activeSessions = appData.absensi.filter(a => a.Status_Siaran === 'Sedang Siaran');
+      document.getElementById('statStudio').innerText = activeSessions.length > 0 ? 'ON-AIR' : 'OFF-AIR';
+      document.getElementById('statStudio').className = activeSessions.length > 0 ? 'text-xl font-extrabold text-emerald-600' : 'text-xl font-extrabold text-slate-400';
+      document.getElementById('statStudioSub').innerText = activeSessions.length > 0 ? activeSessions[0].Program : 'Tidak ada sesi aktif';
+
+      renderCharts();
+      renderAbsensiTable();
+      renderAbsenFormOptions(activeSessions);
+      renderJadwal();
+      renderIzin();
+      renderPengganti();
+      renderAdminPanel();
+      lucide.createIcons();
+    }
+
+    // CHARTS
+    function renderCharts() {
+      const progCount = {};
+      appData.absensi.forEach(a => progCount[a.Program] = (progCount[a.Program] || 0) + 1);
+      if (barChartObj) barChartObj.destroy();
+      barChartObj = new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(progCount).length ? Object.keys(progCount) : ['Belum Ada Data'],
+          datasets: [{ label: 'Jumlah Siaran', data: Object.keys(progCount).length ? Object.values(progCount) : [0], backgroundColor: '#2563eb', borderRadius: 8 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const dalam = appData.absensi.filter(a => a.Status_Lokasi === 'Dalam Radius').length;
+      const luar = appData.absensi.filter(a => a.Status_Lokasi === 'Luar Radius').length;
+      if (donutChartObj) donutChartObj.destroy();
+      donutChartObj = new Chart(document.getElementById('donutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Dalam Radius', 'Luar Radius'],
+          datasets: [{ data: [dalam, luar], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '68%' }
+      });
+    }
+
+    // ABSENSI TABLE
+    function renderAbsensiTable() {
+      const q = (document.getElementById('globalSearch').value || '').toLowerCase();
+      const fStatus = document.getElementById('filterStatus').value;
+      const sort = document.getElementById('sortOrder').value;
+
+      let rows = [...appData.absensi].filter(r => {
+        const matchQ = r.Program.toLowerCase().includes(q) || r.Penyiar.toLowerCase().includes(q) || r.Tanggal.includes(q);
+        const matchS = !fStatus || r.Status_Siaran === fStatus;
+        return matchQ && matchS;
+      });
+      if (sort === 'oldest') rows.reverse();
+
+      const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const slice = rows.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
+      document.getElementById('pageInfo').innerText = `Halaman ${currentPage} dari ${totalPages} (Total ${rows.length} data)`;
+      document.getElementById('absensiTableBody').innerHTML = slice.length ? slice.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-medium">${r.Tanggal}</td>
+          <td class="py-3 px-3 font-bold text-slate-800">${r.Program}</td>
+          <td class="py-3 px-3">${r.Penyiar}</td>
+          <td class="py-3 px-3">${r.Jam_In} - ${r.Jam_Out}</td>
+          <td class="py-3 px-3 space-x-1">
+            <a href="${r.Link_Maps}" target="_blank" class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.Status_Lokasi === 'Dalam Radius' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}">${r.Status_Lokasi} (${r.Jarak_Meter}m)</a>
+            <a href="${r.Link_Foto}" target="_blank" class="text-blue-600 underline text-[11px]">Foto</a>
+          </td>
+          <td class="py-3 px-3">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${r.Status_Siaran === 'Selesai' ? 'bg-blue-50 text-blue-700' : 'bg-amber-100 text-amber-700'}">${r.Status_Siaran}</span>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data absensi.</td></tr>';
+    }
+    function changePage(dir) { currentPage = Math.max(1, currentPage + dir); renderAbsensiTable(); }
+
+    // ABSENSI FORM, CAMERA & GPS
+    function renderAbsenFormOptions(activeSessions) {
+      document.getElementById('absenProgram').innerHTML = appData.jadwal.map(j => `<option value="${j.Nama_Program}">${j.Nama_Program} (${j.Hari}, ${j.Jam_Shift})</option>`).join('');
+      document.getElementById('gntProgram').innerHTML = document.getElementById('absenProgram').innerHTML;
+      
+      document.getElementById('penyiarCheckboxes').innerHTML = appData.users.map(u => `
+        <label class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white cursor-pointer">
+          <input type="checkbox" name="chkPenyiar" value="${u.Nama_Lengkap}" ${u.Username === currentUser.username ? 'checked' : ''} class="rounded text-blue-600">
+          <span>${u.Nama_Lengkap}</span>
+        </label>
+      `).join('');
+
+      document.getElementById('gntPengganti').innerHTML = appData.users.map(u => `<option value="${u.Nama_Lengkap}">${u.Nama_Lengkap}</option>`).join('');
+
+      const box = document.getElementById('activeSessionBox');
+      if (activeSessions.length) {
+        box.classList.remove('hidden');
+        document.getElementById('activeSessionList').innerHTML = activeSessions.map(s => `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3.5 rounded-xl border border-amber-200">
+            <div class="text-xs">
+              <p class="font-bold text-slate-800">${s.Program} <span class="text-amber-600">(${s.Jam_In})</span></p>
+              <p class="text-slate-500">Penyiar: ${s.Penyiar}</p>
+            </div>
+            <button onclick="openClockOutModal('${s.ID_Absen}')" class="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-bold hover:bg-amber-600">Clock-Out & Isi Lagu</button>
+          </div>
+        `).join('');
+      } else { box.classList.add('hidden'); }
+    }
+
+    function getGPS() {
+      const st = document.getElementById('gpsStatus');
+      st.innerText = 'Mencari titik GPS...';
+      if (!navigator.geolocation) { st.innerText = 'Browser tidak mendukung GPS.'; return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        currentCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        st.innerHTML = `<span class="text-emerald-700 font-semibold">Lokasi terkunci!</span> (${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)})`;
+      }, err => {
+        st.innerHTML = `<span class="text-red-600">Gagal mengambil GPS (${err.message}). Pastikan izinkan akses lokasi di browser.</span>`;
+      }, { enableHighAccuracy: true });
+    }
+
+    async function startCamera() {
+      try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        const v = document.getElementById('cameraVideo');
+        v.srcObject = videoStream;
+        v.classList.remove('hidden');
+        document.getElementById('photoPreview').classList.add('hidden');
+        document.getElementById('cameraPlaceholder').classList.add('hidden');
+        document.getElementById('btnCapture').classList.remove('hidden');
+      } catch (e) {
+        showToast('Gagal membuka kamera live. Gunakan tombol "Kamera HP (Alternatif)".', true);
+      }
+    }
+
+    function capturePhoto() {
+      const v = document.getElementById('cameraVideo');
+      const c = document.getElementById('cameraCanvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      capturedFotoBase64 = c.toDataURL('image/jpeg', 0.75);
+      document.getElementById('photoPreview').src = capturedFotoBase64;
+      document.getElementById('photoPreview').classList.remove('hidden');
+      v.classList.add('hidden');
+      document.getElementById('btnCapture').classList.add('hidden');
+      if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+    }
+
+    function handleFilePhoto(e, target) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        if (target === 'absen') {
+          capturedFotoBase64 = ev.target.result;
+          document.getElementById('photoPreview').src = capturedFotoBase64;
+          document.getElementById('photoPreview').classList.remove('hidden');
+          document.getElementById('cameraPlaceholder').classList.add('hidden');
+        } else {
+          izinBuktiBase64 = ev.target.result;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function doClockIn() {
+      const checked = Array.from(document.querySelectorAll('input[name="chkPenyiar"]:checked')).map(c => c.value);
+      if (checked.length === 0 || checked.length > 4) return showToast('Pilih 1 sampai 4 penyiar!', true);
+      if (!currentCoords) return showToast('Ambil lokasi GPS terlebih dahulu!', true);
+      if (!capturedFotoBase64) return showToast('Ambil foto selfie/wefie terlebih dahulu!', true);
+
+      showLoader('Mengunggah foto & mencatat Clock-In...');
+      try {
+        const res = await callAPI('submitClockIn', {
+          program: document.getElementById('absenProgram').value,
+          penyiarList: checked.join(', '),
+          lat: currentCoords.lat,
+          lng: currentCoords.lng,
+          fotoBase64: capturedFotoBase64,
+          inputOleh: currentUser.nama
+        });
+        hideLoader();
+        showToast(`Clock-In Berhasil! Status: ${res.statusLokasi} (${res.jarak}m)`);
+        capturedFotoBase64 = '';
+        document.getElementById('photoPreview').classList.add('hidden');
+        document.getElementById('cameraPlaceholder').classList.remove('hidden');
+        loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    function openClockOutModal(id) {
+      document.getElementById('coAbsenId').value = id;
+      document.getElementById('coListLagu').value = '';
+      document.getElementById('clockOutModal').classList.remove('hidden');
+    }
+    function closeClockOutModal() { document.getElementById('clockOutModal').classList.add('hidden'); }
+    async function doClockOut() {
+      const lagu = document.getElementById('coListLagu').value.trim();
+      if (!lagu) return showToast('Isi list lagu yang diputar!', true);
+      showLoader('Menyimpan Clock-Out...');
+      try {
+        await callAPI('submitClockOut', { idAbsen: document.getElementById('coAbsenId').value, listLagu: lagu });
+        hideLoader(); closeClockOutModal(); showToast('Clock-Out & List Lagu tersimpan!'); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    // JADWAL
+    function renderJadwal() {
+      document.getElementById('jadwalGrid').innerHTML = appData.jadwal.map(j => `
+        <div class="card p-5 border-t-4 border-t-blue-600">
+          <div class="flex justify-between items-center mb-2">
+            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold">${j.Hari}</span>
+            <span class="text-xs font-semibold text-slate-500">${j.Jam_Shift}</span>
+          </div>
+          <h4 class="text-base font-extrabold text-slate-900">${j.Nama_Program}</h4>
+          <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5"><i data-lucide="mic" class="w-3.5 h-3.5 text-blue-500"></i> ${j.Penyiar_Tetap}</p>
+        </div>
+      `).join('');
+    }
+    async function doAddJadwal(e) {
+      e.preventDefault(); showLoader('Menambah jadwal...');
+      try {
+        await callAPI('addJadwal', {
+          hari: document.getElementById('jdwHari').value, jam: document.getElementById('jdwJam').value,
+          program: document.getElementById('jdwProgram').value, penyiar: document.getElementById('jdwPenyiar').value
+        });
+        hideLoader(); showToast('Jadwal ditambahkan!'); e.target.reset(); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    // PERIZINAN & PENGGANTI
+    function badgeHTML(s) {
+      if (s === 'Approved') return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">Approved</span>';
+      if (s === 'Rejected') return '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[10px]">Rejected</span>';
+      return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold text-[10px]">Pending</span>';
+    }
+
+    function renderIzin() {
+      document.getElementById('izinTableBody').innerHTML = appData.perizinan.map(r => `
+        <tr>
+          <td class="py-3 font-semibold">${r.Nama_Penyiar}</td>
+          <td class="py-3"><b>${r.Jenis}</b><br><span class="text-[10px] text-slate-400">${r.Tanggal_Mulai} s/d ${r.Tanggal_Selesai}</span></td>
+          <td class="py-3">${r.Alasan} ${r.Link_Bukti !== '-' ? `<br><a href="${r.Link_Bukti}" target="_blank" class="text-blue-600 underline">Lihat Bukti</a>` : ''}</td>
+          <td class="py-3">${badgeHTML(r.Status)}</td>
+          <td class="py-3">
+            ${currentUser.role === 'Admin' && r.Status === 'Pending' ? `
+              <button onclick="doApprove('Perizinan','${r.ID_Izin}','Approved')" class="px-2 py-1 rounded bg-emerald-600 text-white text-[10px]">Setuju</button>
+              <button onclick="doApprove('Perizinan','${r.ID_Izin}','Rejected')" class="px-2 py-1 rounded bg-red-600 text-white text-[10px]">Tolak</button>
+            ` : '-'}
+          </td>
+        </tr>
+      `).join('');
+    }
+    async function doSubmitIzin(e) {
+      e.preventDefault(); showLoader('Mengirim pengajuan...');
+      try {
+        await callAPI('submitPerizinan', {
+          username: currentUser.username, namaPenyiar: currentUser.nama, jenis: document.getElementById('izinJenis').value,
+          tglMulai: document.getElementById('izinMulai').value, tglSelesai: document.getElementById('izinSelesai').value,
+          alasan: document.getElementById('izinAlasan').value, buktiBase64: izinBuktiBase64
+        });
+        hideLoader(); showToast('Pengajuan izin terkirim!'); e.target.reset(); izinBuktiBase64 = ''; loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    function renderPengganti() {
+      document.getElementById('penggantiTableBody').innerHTML = appData.pengganti.map(r => `
+        <tr>
+          <td class="py-3"><b>${r.Penyiar_Asli}</b> → <span class="text-blue-600 font-semibold">${r.Penyiar_Pengganti}</span></td>
+          <td class="py-3">${r.Program_Shift}<br><span class="text-[10px] text-slate-400">${r.Tanggal_Siaran}</span></td>
+          <td class="py-3">${r.Alasan}</td>
+          <td class="py-3">${badgeHTML(r.Status)}</td>
+          <td class="py-3">
+            ${currentUser.role === 'Admin' && r.Status === 'Pending' ? `
+              <button onclick="doApprove('Pengganti','${r.ID_Pengganti}','Approved')" class="px-2 py-1 rounded bg-emerald-600 text-white text-[10px]">Setuju</button>
+              <button onclick="doApprove('Pengganti','${r.ID_Pengganti}','Rejected')" class="px-2 py-1 rounded bg-red-600 text-white text-[10px]">Tolak</button>
+            ` : '-'}
+          </td>
+        </tr>
+      `).join('');
+    }
+    async function doSubmitPengganti(e) {
+      e.preventDefault(); showLoader('Mengirim pengajuan pengganti...');
+      try {
+        await callAPI('submitPengganti', {
+          penyiarAsli: currentUser.nama, penyiarPengganti: document.getElementById('gntPengganti').value,
+          tglSiaran: document.getElementById('gntTanggal').value, programShift: document.getElementById('gntProgram').value,
+          alasan: document.getElementById('gntAlasan').value
+        });
+        hideLoader(); showToast('Pengajuan pengganti terkirim!'); e.target.reset(); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    async function doApprove(sheetName, id, newStatus) {
+      showLoader('Memperbarui status...');
+      try {
+        await callAPI('updateApproval', { sheetName, id, newStatus, catatan: 'Diproses Admin' });
+        hideLoader(); showToast('Status diperbarui menjadi ' + newStatus); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    // ADMIN PANEL
+    function renderAdminPanel() {
+      document.getElementById('userListBody').innerHTML = appData.users.map(u => `
+        <tr><td class="py-2 font-bold">${u.Nama_Lengkap}</td><td class="py-2 text-slate-500">${u.Username}</td><td class="py-2"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">${u.Role}</span></td></tr>
+      `).join('');
+      const s = appData.pengaturan;
+      ['Lat_Studio','Lng_Studio','Radius_Meter','Folder_ID_Drive','Logo_Ilkom_ID','Logo_Radik_ID','Stempel_ID','TTD_Jabatan','TTD_Nama','Kop_Alamat'].forEach(k => {
+        const el = document.getElementById('set_' + k);
+        if (el) el.value = s[k] || '';
+      });
+    }
+
+    async function doAddUser(e) {
+      e.preventDefault(); showLoader('Menyimpan akun...');
+      try {
+        await callAPI('addUser', {
+          username: document.getElementById('newUsername').value, password: document.getElementById('newPassword').value,
+          nama: document.getElementById('newNama').value, role: document.getElementById('newRole').value
+        });
+        hideLoader(); showToast('Akun baru berhasil ditambahkan!'); e.target.reset(); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    async function doSaveSettings(e) {
+      e.preventDefault(); showLoader('Menyimpan pengaturan...');
+      const obj = {};
+      ['Lat_Studio','Lng_Studio','Radius_Meter','Folder_ID_Drive','Logo_Ilkom_ID','Logo_Radik_ID','Stempel_ID','TTD_Jabatan','TTD_Nama','Kop_Alamat'].forEach(k => {
+        obj[k] = document.getElementById('set_' + k).value;
+      });
+      try {
+        await callAPI('savePengaturan', obj);
+        hideLoader(); showToast('Pengaturan tersimpan!'); loadAllData();
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+
+    async function doExportPDF() {
+      showLoader('Membuat Rekap PDF Ber-Kop Surat...');
+      try {
+        const res = await callAPI('generateRekapPDF', {
+          startDate: document.getElementById('pdfStart').value,
+          endDate: document.getElementById('pdfEnd').value
+        });
+        hideLoader();
+        if (res.success) {
+          document.getElementById('pdfResultLink').innerHTML = `<a href="${res.url}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">📄 Klik di sini untuk Unduh: ${res.fileName}</a>`;
+          showToast('Rekap PDF berhasil dibuat & disimpan ke Drive!');
+        }
+      } catch (err) { hideLoader(); showToast(err.message, true); }
+    }
+  </script>
+</body>
+</html>
